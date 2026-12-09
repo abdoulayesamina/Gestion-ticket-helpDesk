@@ -66,18 +66,29 @@ jobs:
 
   # ---------- 3. Les images Docker se construisent-elles ? ----------
   docker:
-    name: Images Docker
+    name: Construire et publier les images
     runs-on: ubuntu-latest
-    needs: [frontend, backend]   # ne démarre que si les deux jobs précédents ont réussi
+    needs: [frontend, backend]
+    permissions:
+      contents: read
+      packages: write        # droit de publier sur GHCR
+    strategy:
+      matrix:                # le job tourne une fois par service, en parallèle
+        service: [backend, frontend]
     steps:
-      - name: Récupérer le code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Construire l'image du backend
-        run: docker build -t helpdesk-backend:${{ github.sha }} ./backend
+      - name: Se connecter à GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}   # fourni par GitHub, rien à créer
 
-      - name: Construire l'image du frontend
-        run: docker build --build-arg VITE_API_URL=http://localhost:8000 -t helpdesk-frontend:${{ github.sha }} ./frontend
-
-      - name: Afficher les images construites
-        run: docker images "helpdesk-*"
+      - name: Construire et publier
+        uses: docker/build-push-action@v6
+        with:
+          context: ./${{ matrix.service }}
+          push: ${{ github.event_name != 'pull_request' }}   # une PR construit sans publier
+          tags: ghcr.io/abdoulayesamina/helpdesk-${{ matrix.service }}:${{ github.sha }}

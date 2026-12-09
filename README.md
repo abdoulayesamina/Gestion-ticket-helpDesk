@@ -108,13 +108,12 @@ Ouvrir ensuite <http://localhost:5173>.
 
 ## Lancement avec Docker Compose
 
-Les trois composants tournent dans des conteneurs. Les valeurs sensibles sont lues depuis `helpdesk/.env` (modèle : [.env.example](.env.example)).
+Le backend et le frontend tournent dans des conteneurs. La base est fournie par le **PostgreSQL partagé** (`../postgres`, conteneur `postgres`, utilisateur `root` / `root`, base `helpdesk`), qui doit être démarré en premier. Les valeurs sensibles sont lues depuis `helpdesk/.env` (modèle : [.env.example](.env.example)).
 
 ```bash
-# Une seule fois : le volume est déclaré "external", il doit exister
-docker volume create helpdesk_data
+docker compose -f ../postgres/docker-compose.yml up -d  # PostgreSQL partagé (si pas déjà lancé)
 
-docker compose up -d --build                          # construit et démarre db, backend, frontend
+docker compose up -d --build                          # construit et démarre backend, frontend
 docker compose run --rm backend alembic upgrade head  # migrations (sans effet si déjà appliquées)
 docker compose run --rm backend python -m app.seed    # données de démo (sans effet si déjà présentes)
 ```
@@ -126,7 +125,7 @@ docker compose run --rm backend python -m app.seed    # données de démo (sans 
 ```bash
 docker compose ps              # état des services
 docker compose logs -f backend # journaux du backend
-docker compose down            # arrête et supprime les conteneurs (le volume et les données restent)
+docker compose down            # arrête backend et frontend (PostgreSQL partagé et données restent)
 ```
 
 > Ne lancez pas en même temps `uvicorn` ou `npm run dev` à la main : ils utilisent les mêmes ports (8000 et 5173).
