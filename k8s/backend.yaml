@@ -1,0 +1,59 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-config
+data:                                # toujours des chaînes : les nombres entre guillemets
+  POSTGRES_HOST: postgres            # = le nom du Service PostgreSQL de l'étape 2
+  POSTGRES_PORT: "5432"
+  LOG_LEVEL: INFO
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      initContainers:                         # tourne AVANT le backend, doit réussir
+        - name: migrations
+          image: ghcr.io/abdoulayesamina/helpdesk-backend:7d8f5009ad3ddb3c0d25b4b5a59ace2d4369f10f
+          command: ["alembic", "upgrade", "head"]   # remplace le CMD de l'image
+          envFrom:
+            - configMapRef: { name: backend-config }
+            - secretRef: { name: helpdesk-db }
+      containers:
+        - name: backend
+          image: ghcr.io/abdoulayesamina/helpdesk-backend:7d8f5009ad3ddb3c0d25b4b5a59ace2d4369f10f
+          ports:
+            - containerPort: 8000
+          envFrom:                            # config + identifiants base + secret JWT
+            - configMapRef: { name: backend-config }
+            - secretRef: { name: helpdesk-db }
+            - secretRef: { name: helpdesk-jwt }
+          readinessProbe:
+            httpGet: { path: /ready, port: 8000 }
+            periodSeconds: 10                 # testé toutes les 10 s
+          livenessProbe:
+            httpGet: { path: /health, port: 8000 }
+            initialDelaySeconds: 10           # laisse 10 s à l'API pour démarrer
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }   # 100m = 0,1 cœur CPU
+            limits: { memory: 256Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+spec:
+  selector:
+    app: backend
+  ports:
+    - port: 8000

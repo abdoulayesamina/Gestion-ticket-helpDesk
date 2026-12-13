@@ -11,7 +11,7 @@ COPY . .
 
 # URL de l'API vue par le NAVIGATEUR, inscrite en dur dans le JavaScript au moment du build.
 # À changer avec : docker build --build-arg VITE_API_URL=http://... .
-ARG VITE_API_URL=http://localhost:8000
+ARG VITE_API_URL=""
 ENV VITE_API_URL=$VITE_API_URL
 
 RUN npm run build

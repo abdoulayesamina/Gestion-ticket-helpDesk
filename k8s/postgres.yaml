@@ -1,0 +1,48 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres                 # le backend joindra la base via l'hôte "postgres"
+spec:
+  clusterIP: None                # Service "headless" : pointe directement sur le pod (convention pour les StatefulSets)
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+spec:
+  serviceName: postgres          # lien obligatoire avec le Service headless
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - containerPort: 5432
+          envFrom:
+            - secretRef:
+                name: helpdesk-db        # injecte TOUTES les clés du Secret comme variables d'env
+          env:
+            - name: PGDATA               # sous-dossier des données (évite un conflit avec lost+found du disque)
+              value: /var/lib/postgresql/data/pgdata
+          volumeMounts:
+            - name: data                 # branche le disque "data"...
+              mountPath: /var/lib/postgresql/data   # ...à l'endroit où Postgres stocke ses données
+  volumeClaimTemplates:                  # modèle de PVC : chaque pod reçoit son propre disque
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]   # le disque est monté par un seul nœud à la fois
+        resources:
+          requests:
+            storage: 1Gi
