@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
         - name: frontend
-          image: ghcr.io/abdoulayesamina/helpdesk-frontend:7d8f5009ad3ddb3c0d25b4b5a59ace2d4369f10f
+          image: ghcr.io/abdoulayesamina/helpdesk-frontend:68aedd8b1e4a1c75f9f93cf5c29dec25bfdd44d1
           ports:
             - containerPort: 80     # nginx écoute sur le port 80
 ---
